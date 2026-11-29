@@ -25,14 +25,14 @@ export function stageShot(name, world) {
       screen: SCREEN_SELECT,
       ui: {
         picks: [
-          { cursor: 0, locked: true, char: 'ember', alt: false },
+          { cursor: 2, locked: true, char: 'volt', alt: false },
           { cursor: 1, locked: false, char: 'gale', alt: false },
         ],
       },
     };
   }
   if (name === 'play') {
-    world.reset('versus', picks);
+    world.reset('versus', [{ char: 'volt', alt: false }, { char: 'gale', alt: false }]);
     world.state.fighters[0].cpu = true;
     world.state.fighters[1].cpu = true;
     skipIntro(world);
@@ -43,10 +43,11 @@ export function stageShot(name, world) {
     return { screen: SCREEN_FIGHT, ui: null };
   }
   if (name === 'special') {
-    world.reset('versus', picks);
+    world.reset('versus', [{ char: 'volt', alt: false }, { char: 'gale', alt: false }]);
     skipIntro(world);
     // Walk both fighters to mid-range, then have them loose their specials together.
     // (Driven by hand here, not by the CPU: a CPU fighter ignores crafted input.)
+    // Volt's surge throws two bolts at once.
     const f0 = world.state.fighters[0];
     const f1 = world.state.fighters[1];
     f0.x = 470;

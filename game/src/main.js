@@ -5,11 +5,12 @@
 // ?seed=N fixes the CPU's decisions. ?shot=start|select|play|special|end (with &seed=N)
 // stages that scene instead of running the loop, paints it twice and sets
 // window.__shotReady for a screenshot.
-import { RECORD_KEY, STEP } from './config.js';
+import { LADDER_STAGES, RECORD_KEY, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, PHASE_FIGHT, PHASE_MATCH_END } from './world.js';
 import {
-  ACTION_BACK, ACTION_CONFIRM, ACTION_MODE_CPU, ACTION_MODE_VERSUS, ACTION_MUTE,
+  ACTION_BACK, ACTION_CONFIRM, ACTION_DIFF_1, ACTION_DIFF_2, ACTION_DIFF_3,
+  ACTION_MODE_CPU, ACTION_MODE_VERSUS, ACTION_MUTE,
   ACTION_PAUSE, createInput,
 } from './input.js';
 import { createSound } from './sound.js';
@@ -18,7 +19,7 @@ import { stageShot } from './shots.js';
 
 /** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
 const MAX_FRAME = 0.25;
-const CHAR_ORDER = ['ember', 'gale'];
+const CHAR_ORDER = ['ember', 'gale', 'volt'];
 
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
@@ -61,7 +62,20 @@ const ui = {
   ],
   record: readRecord(),
   muted: false,
+  ladderStage: 0,
+  ladderComplete: false,
+  ladderCleared: -1,
 };
+
+/** The ladder opponent for a stage: the stage's fighter, unless the player
+ * picked them — then the next stage's fighter. */
+function ladderOpponent(playerChar, stage) {
+  for (let k = 0; k < LADDER_STAGES.length; k += 1) {
+    const cand = LADDER_STAGES[(stage + k) % LADDER_STAGES.length].char;
+    if (cand !== playerChar) return cand;
+  }
+  return 'gale';
+}
 
 let screen = SCREEN_TITLE;
 let prevMove = [0, 0];
@@ -76,15 +90,32 @@ function syncPicks() {
 }
 
 function startMatch() {
+  if (ui.mode === 'cpu') {
+    // The ladder picks the opponent: never the player's own fighter.
+    const opp = ladderOpponent(ui.picks[0].char, ui.ladderStage);
+    ui.picks[1].cursor = CHAR_ORDER.indexOf(opp);
+    ui.picks[1].char = opp;
+    ui.picks[1].alt = false;
+    ui.picks[1].locked = true;
+  }
   syncPicks();
   const picks = ui.picks.map((p) => ({ char: p.char, alt: p.alt }));
-  world.reset(ui.mode, picks);
+  world.reset(ui.mode, picks, {
+    aiLevel: LADDER_STAGES[ui.ladderStage].ai,
+    ladderStage: ui.ladderStage,
+  });
   screen = SCREEN_FIGHT;
   lastPhase = world.state.phase;
-  announce(`Round 1. ${world.state.fighters[0].name} versus ${world.state.fighters[1].name}. Fight!`);
+  const stageText = ui.mode === 'cpu'
+    ? `Arcade stage ${ui.ladderStage + 1} of 3 (${LADDER_STAGES[ui.ladderStage].label}). `
+    : '';
+  announce(`${stageText}Round 1. ${world.state.fighters[0].name} versus ${world.state.fighters[1].name}. Fight!`);
 }
 
 function toTitle() {
+  ui.ladderStage = 0;
+  ui.ladderComplete = false;
+  ui.ladderCleared = -1;
   screen = SCREEN_TITLE;
   world.reset('versus', [{ char: 'ember', alt: false }, { char: 'gale', alt: false }]);
   announce('Ember Clash title screen.');
@@ -98,9 +129,10 @@ function toSelect(mode) {
   ];
   prevMove = [0, 0];
   if (mode === 'cpu') {
-    // The CPU takes the other fighter automatically.
+    // The CPU opponent is chosen once the player locks in (it must not be
+    // the player's own fighter); until then P2's panel is just a preview.
     ui.picks[1].cursor = 1;
-    ui.picks[1].locked = true;
+    ui.picks[1].locked = false;
   }
   screen = SCREEN_SELECT;
   announce(mode === 'cpu' ? 'Choose your fighter. The CPU takes the other.' : 'Choose your fighters.');
@@ -109,7 +141,12 @@ function toSelect(mode) {
 function recordResult() {
   const rec = ui.record;
   if (world.state.mode === 'cpu') {
-    if (world.state.matchWinner === 0) rec.cpuWins = (rec.cpuWins || 0) + 1;
+    if (world.state.matchWinner === 0) {
+      rec.cpuWins = (rec.cpuWins || 0) + 1;
+      if (ui.ladderCleared >= 0) {
+        rec.arcadeBest = Math.max(rec.arcadeBest || 0, ui.ladderCleared + 1);
+      }
+    }
   } else {
     rec.versusPlayed = (rec.versusPlayed || 0) + 1;
   }
@@ -165,15 +202,34 @@ function runGame() {
       const moves = [p0.move, p1.move];
       for (let i = 0; i < 2; i += 1) {
         if (ui.picks[i].locked) continue;
+        if (ui.mode === 'cpu' && i === 1) continue; // the CPU panel is a preview
         if (moves[i] !== 0 && prevMove[i] === 0) {
           ui.picks[i].cursor = (ui.picks[i].cursor + (moves[i] > 0 ? 1 : CHAR_ORDER.length - 1)) % CHAR_ORDER.length;
           sound.select();
         }
         prevMove[i] = moves[i];
       }
+      // Arcade ladder: 1/2/3 picks the starting stage (Easy/Normal/Hard).
+      if (ui.mode === 'cpu') {
+        const stage = (actions & ACTION_DIFF_1) ? 0
+          : (actions & ACTION_DIFF_2) ? 1
+          : (actions & ACTION_DIFF_3) ? 2 : -1;
+        if (stage >= 0 && stage !== ui.ladderStage) {
+          ui.ladderStage = stage;
+          sound.select();
+        }
+      }
       if (!ui.picks[0].locked && p0.light) {
         ui.picks[0].locked = true;
         sound.select();
+        if (ui.mode === 'cpu') {
+          // Lock the ladder opponent in now that the player's pick is known.
+          const opp = ladderOpponent(ui.picks[0].char, ui.ladderStage);
+          ui.picks[1].char = opp;
+          ui.picks[1].cursor = CHAR_ORDER.indexOf(opp);
+          ui.picks[1].alt = false;
+          ui.picks[1].locked = true;
+        }
       }
       if (!ui.picks[1].locked && ui.mode === 'versus' && p1.light) {
         ui.picks[1].locked = true;
@@ -194,6 +250,12 @@ function runGame() {
             if (world.state.phase === PHASE_FIGHT && lastPhase !== PHASE_FIGHT) announce('Fight!');
             if (world.state.phase === PHASE_MATCH_END) {
               const w = world.state.fighters[world.state.matchWinner];
+              // Arcade ladder: a win moves to the next stage (or clears it).
+              if (world.state.mode === 'cpu' && world.state.matchWinner === 0) {
+                ui.ladderCleared = ui.ladderStage;
+                if (ui.ladderStage >= LADDER_STAGES.length - 1) ui.ladderComplete = true;
+                else ui.ladderStage += 1;
+              }
               announce(`${w.name} wins the match! Press Enter for a rematch.`);
               recordResult();
             }
@@ -201,8 +263,14 @@ function runGame() {
           }
         }
         if (world.state.phase === PHASE_MATCH_END) {
-          if (actions & ACTION_CONFIRM) startMatch();
-          else if (actions & ACTION_BACK) toTitle();
+          if (actions & ACTION_CONFIRM) {
+            if (ui.ladderComplete) {
+              ui.ladderStage = 0;
+              ui.ladderComplete = false;
+              ui.ladderCleared = -1;
+            }
+            startMatch();
+          } else if (actions & ACTION_BACK) toTitle();
         }
       }
     } else if (screen === SCREEN_PAUSED) {
@@ -230,8 +298,11 @@ window.__game = {
   world,
   get state() { return world.state; },
   get screen() { return screen; },
+  get ladderStage() { return ui.ladderStage; },
+  get ladderComplete() { return ui.ladderComplete; },
+  chars: CHAR_ORDER,
   startMatch,
   toTitle,
   toSelect,
-  version: 'ember-clash-1.0',
+  version: 'ember-clash-2.0',
 };

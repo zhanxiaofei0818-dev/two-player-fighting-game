@@ -12,6 +12,9 @@ export const ACTION_MUTE = 4;
 export const ACTION_BACK = 8;
 export const ACTION_MODE_CPU = 16;
 export const ACTION_MODE_VERSUS = 32;
+export const ACTION_DIFF_1 = 64;
+export const ACTION_DIFF_2 = 128;
+export const ACTION_DIFF_3 = 256;
 
 const P1 = {
   left: new Set(['KeyA']),
@@ -39,6 +42,7 @@ const MUTE = new Set(['KeyM']);
 const BACK = new Set(['Escape']);
 const MODE_CPU = new Set(['Digit1']);
 const MODE_VERSUS = new Set(['Digit2']);
+const DIFF_3 = new Set(['Digit3']);
 
 function blankPlayer() {
   return { move: 0, jump: false, block: false, light: false, heavy: false, special: false };
@@ -75,8 +79,9 @@ export function createInput(target) {
     else if (PAUSE.has(code)) { if (!event.repeat) actions |= ACTION_PAUSE; }
     else if (MUTE.has(code)) { if (!event.repeat) actions |= ACTION_MUTE; }
     else if (BACK.has(code)) { if (!event.repeat) actions |= ACTION_BACK; }
-    else if (MODE_CPU.has(code)) { if (!event.repeat) actions |= ACTION_MODE_CPU; }
-    else if (MODE_VERSUS.has(code)) { if (!event.repeat) actions |= ACTION_MODE_VERSUS; }
+    else if (MODE_CPU.has(code)) { if (!event.repeat) actions |= ACTION_MODE_CPU | ACTION_DIFF_1; }
+    else if (MODE_VERSUS.has(code)) { if (!event.repeat) actions |= ACTION_MODE_VERSUS | ACTION_DIFF_2; }
+    else if (DIFF_3.has(code)) { if (!event.repeat) actions |= ACTION_DIFF_3; }
   });
   window.addEventListener('keyup', (event) => {
     const p = playerOf(event.code);

@@ -46,6 +46,8 @@ export const CHARS = {
     hair: '#ff7a1a',
     accent: '#ff9d00',
     glow: '#ff6a00',
+    speed: 1.0,
+    special: { speed: 540, damage: 12, radius: 15, count: 1 },
   },
   gale: {
     id: 'gale',
@@ -60,13 +62,39 @@ export const CHARS = {
     hair: '#2e4a6b',
     accent: '#37c8e8',
     glow: '#2ec4ff',
+    speed: 1.08,
+    special: { speed: 620, damage: 10, radius: 13, count: 1 },
+  },
+  volt: {
+    id: 'volt',
+    name: 'Volt',
+    title: 'The Storm Dynamo',
+    specialName: 'Volt Surge',
+    desc: 'A live wire who fights at full voltage. Fastest on his feet, and his surge throws two bolts at once.',
+    skin: '#eec39a',
+    gi: '#d9a400',
+    giDark: '#8a6d00',
+    trim: '#2e2a4a',
+    hair: '#ffe14d',
+    accent: '#ffd21a',
+    glow: '#ffe14d',
+    speed: 1.15,
+    special: { speed: 760, damage: 8, radius: 11, count: 2 },
   },
 };
+
+/** Arcade ladder: stage opponent + CPU level. Stage 1 is Easy, 2 Normal, 3 Hard. */
+export const LADDER_STAGES = [
+  { char: 'gale', ai: 'weak', label: 'EASY' },
+  { char: 'volt', ai: 'strong', label: 'NORMAL' },
+  { char: 'ember', ai: 'brutal', label: 'HARD' },
+];
 
 /** Alt palette used when both players pick the same fighter. */
 export const ALT_PALETTE = {
   ember: { gi: '#7a3fd1', giDark: '#542a94', trim: '#e8b4ff', hair: '#c9a0ff', accent: '#b06bff', glow: '#a55cff' },
   gale: { gi: '#b3541e', giDark: '#7d3712', trim: '#ffd27f', hair: '#5b3a1e', accent: '#ff8c42', glow: '#ff7b24' },
+  volt: { gi: '#0e7a6b', giDark: '#095144', trim: '#ffd27f', hair: '#7fe3d0', accent: '#2ec4b6', glow: '#2ec4b6' },
 };
 
 export const PALETTE = {

@@ -26,6 +26,8 @@ function makeFighter(index, charId, alt, cpu) {
     specialName: base.specialName,
     palette,
     cpu: !!cpu,
+    speedMult: base.speed || 1,
+    specialDef: base.special,
     x: SPAWN_X[index],
     y: FIELD.groundY,
     vx: 0,
@@ -56,6 +58,7 @@ export function createWorld(random, sound) {
     phase: PHASE_INTRO,
     phaseT: 0,
     mode: 'versus',
+    ladderStage: 0,
     round: 1,
     draws: 0,
     timer: ROUND_TIME,
@@ -142,8 +145,9 @@ export function createWorld(random, sound) {
     if (sound) sound.round();
   }
 
-  function reset(mode, picks) {
+  function reset(mode, picks, opts = {}) {
     state.mode = mode;
+    state.ladderStage = opts.ladderStage || 0;
     state.round = 1;
     state.draws = 0;
     state.suddenDeath = false;
@@ -159,6 +163,7 @@ export function createWorld(random, sound) {
       makeFighter(0, picks[0].char, picks[0].alt, false),
       makeFighter(1, picks[1].char, picks[1].alt, mode === 'cpu'),
     ];
+    if (mode === 'cpu') state.fighters[1].aiLevel = opts.aiLevel || 'strong';
     startRound();
   }
 
@@ -299,33 +304,49 @@ export function createWorld(random, sound) {
   }
 
   function spawnProjectile(f) {
+    // Each fighter's special is its own: Volt's surge throws two quick bolts.
+    const spec = f.specialDef || { speed: PROJECTILE.speed, damage: 12, radius: PROJECTILE.radius, count: 1 };
     const y = f.y - 100;
-    state.projectiles.push({
-      owner: f.index,
-      x: f.x + f.facing * 52,
-      y,
-      vx: f.facing * PROJECTILE.speed,
-      radius: PROJECTILE.radius,
-      life: PROJECTILE.life,
-      color: f.palette.glow,
-      accent: f.palette.accent,
-    });
+    for (let i = 0; i < spec.count; i += 1) {
+      state.projectiles.push({
+        owner: f.index,
+        x: f.x + f.facing * (52 - i * 30),
+        y,
+        vx: f.facing * spec.speed,
+        radius: spec.radius,
+        life: PROJECTILE.life,
+        damage: spec.damage,
+        color: f.palette.glow,
+        accent: f.palette.accent,
+      });
+    }
     if (sound) sound.fireball();
   }
 
   function think(f, foe) {
-    f.aiT = 0.12 + random() * 0.1;
-    const weak = f.aiLevel === 'weak';
+    const level = f.aiLevel || 'strong';
+    f.aiT = level === 'brutal' ? 0.06 + random() * 0.06
+      : level === 'weak' ? 0.16 + random() * 0.12
+      : 0.12 + random() * 0.1;
+    const weak = level === 'weak';
+    const brutal = level === 'brutal';
+    const blockP = weak ? 0 : brutal ? 0.6 : 0.45;
+    const attackP = weak ? 0.25 : brutal ? 0.72 : 0.55;
+    const specialP = weak ? 0 : brutal ? 0.35 : 0.28;
+    const jumpP = brutal ? 0.15 : 0.06;
     const dist = Math.abs(foe.x - f.x);
     const toward = Math.sign(foe.x - f.x) || 1;
     const plan = { move: 0, block: false, jump: false, attack: null };
     const r = random;
-    if (!weak && foe.state === 'attack' && dist < 190 && r() < 0.45) {
+    // Brutal punishes a whiffed attack up close instead of blocking it.
+    if (brutal && foe.state === 'attack' && foe.attack && foe.attack.t >= 0.2 && dist < 160 && r() < 0.55) {
+      plan.attack = 'heavy';
+    } else if (!weak && foe.state === 'attack' && dist < 190 && r() < blockP) {
       plan.block = true;
     } else if (dist > 250) {
       plan.move = toward;
-      if (!weak && f.meter >= FIGHTER.specialCost && r() < 0.28) plan.attack = 'special';
-      else if (r() < 0.06) plan.jump = true;
+      if (!weak && f.meter >= FIGHTER.specialCost && r() < specialP) plan.attack = 'special';
+      else if (r() < jumpP) plan.jump = true;
     } else if (dist > 135) {
       plan.move = toward;
       if (r() < 0.08) plan.jump = true;
@@ -335,10 +356,9 @@ export function createWorld(random, sound) {
         plan.jump = true;
       } else {
         const roll = r();
-        const pAttack = weak ? 0.25 : 0.55;
-        if (roll < pAttack) {
+        if (roll < attackP) {
           plan.attack = r() < 0.62 ? 'light' : 'heavy';
-        } else if (!weak && f.meter >= FIGHTER.specialCost && roll < pAttack + 0.12) {
+        } else if (!weak && f.meter >= FIGHTER.specialCost && roll < attackP + 0.12) {
           plan.attack = 'special';
         }
       }
@@ -429,7 +449,7 @@ export function createWorld(random, sound) {
         } else if (input.special && f.onGround) {
           startAttack(f, 'special');
         } else {
-          f.vx = input.move * WALK_SPEED;
+          f.vx = input.move * WALK_SPEED * f.speedMult;
           if (f.onGround) {
             f.state = input.move !== 0 ? 'walk' : 'idle';
             if (input.move !== 0) f.walkPhase += dt * 11;
@@ -483,7 +503,10 @@ export function createWorld(random, sound) {
         if (foe.state !== 'ko'
           && Math.abs(p.x - foe.x) < FIGHTER.halfWidth + p.radius
           && p.y > foe.y - FIGHTER.height && p.y < foe.y) {
-          applyHit(owner, foe, ATTACKS.special, true);
+          applyHit(owner, foe, {
+            damage: p.damage, stun: ATTACKS.special.stun,
+            knockback: ATTACKS.special.knockback, meterGain: 0,
+          }, true);
           dead = true;
         }
       }
@@ -627,6 +650,9 @@ export function createWorld(random, sound) {
         meter: [Math.round(state.fighters[0].meter), Math.round(state.fighters[1].meter)],
         roundsWon: [state.fighters[0].roundsWon, state.fighters[1].roundsWon],
         mode: state.mode,
+        ladderStage: state.ladderStage,
+        aiLevel: state.fighters[1].aiLevel,
+        chars: [state.fighters[0].charId, state.fighters[1].charId],
         winner: state.winner,
         matchWinner: state.matchWinner,
         stats: state.stats,

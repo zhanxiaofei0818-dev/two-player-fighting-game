@@ -2,7 +2,7 @@
 // the HUD (health, timer, rounds, meter) and the title / select / pause overlays.
 // The renderer only paints `state`; it never changes it.
 
-import { ALT_PALETTE, ATTACKS, CHARS, FIELD, FIGHTER, PALETTE, FONT } from './config.js';
+import { ALT_PALETTE, ATTACKS, CHARS, FIELD, FIGHTER, LADDER_STAGES, PALETTE, FONT } from './config.js';
 import { PHASE_FIGHT, PHASE_INTRO, PHASE_KO, PHASE_MATCH_END, PHASE_ROUND_END } from './world.js';
 
 export const SCREEN_TITLE = 'title';
@@ -10,7 +10,11 @@ export const SCREEN_SELECT = 'select';
 export const SCREEN_FIGHT = 'fight';
 export const SCREEN_PAUSED = 'paused';
 
-const CHAR_ORDER = ['ember', 'gale'];
+const CHAR_ORDER = ['ember', 'gale', 'volt'];
+
+function aiLabel(level) {
+  return level === 'weak' ? 'EASY' : level === 'brutal' ? 'HARD' : 'NORMAL';
+}
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -108,6 +112,22 @@ export function drawFighter(ctx, f, time, scale = 1) {
     ctx.closePath();
     ctx.fill();
     // Headband.
+    ctx.fillStyle = p.trim;
+    ctx.fillRect(-13, headY - 12, 28, 4);
+  } else if (f.charId === 'volt') {
+    // Spiky lightning hair.
+    ctx.beginPath();
+    ctx.moveTo(-14, headY - 6);
+    ctx.lineTo(-18, headY - 24);
+    ctx.lineTo(-8, headY - 16);
+    ctx.lineTo(-6, headY - 32);
+    ctx.lineTo(0, headY - 16);
+    ctx.lineTo(6, headY - 30);
+    ctx.lineTo(10, headY - 16);
+    ctx.lineTo(18, headY - 24);
+    ctx.lineTo(14, headY - 6);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = p.trim;
     ctx.fillRect(-13, headY - 12, 28, 4);
   } else {
@@ -418,10 +438,10 @@ export function createRenderer(canvas) {
     ctx.fillText(f0.name.toUpperCase(), 60, 66);
     ctx.textAlign = 'right';
     ctx.fillText(f1.name.toUpperCase(), 1220, 66);
-    // Health bars: P1's remaining health anchors left, P2's anchors right, so each
-    // bar drains toward the centre timer.
-    healthBar(60, 78, 480, 22, f0.hp / FIGHTER.maxHp, f0.displayHp / FIGHTER.maxHp, false, '#ff5340');
-    healthBar(740, 78, 480, 22, f1.hp / FIGHTER.maxHp, f1.displayHp / FIGHTER.maxHp, true, '#37c8e8');
+    // Health bars in each fighter's own colour: P1's remaining health anchors
+    // left, P2's anchors right, so each bar drains toward the centre timer.
+    healthBar(60, 78, 480, 22, f0.hp / FIGHTER.maxHp, f0.displayHp / FIGHTER.maxHp, false, f0.palette.accent);
+    healthBar(740, 78, 480, 22, f1.hp / FIGHTER.maxHp, f1.displayHp / FIGHTER.maxHp, true, f1.palette.accent);
     // Round pips.
     for (let i = 0; i < 2; i += 1) {
       ctx.fillStyle = i < f0.roundsWon ? PALETTE.gold : 'rgba(255,255,255,0.18)';
@@ -467,7 +487,10 @@ export function createRenderer(canvas) {
     ctx.font = `600 13px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
     ctx.textAlign = 'left';
-    ctx.fillText(state.mode === 'cpu' ? 'VS CPU  ·  P pause  ·  M mute' : '2 PLAYERS  ·  P pause  ·  M mute', 60, 706);
+    const modeText = state.mode === 'cpu'
+      ? `ARCADE · STAGE ${state.ladderStage + 1}/3 · ${aiLabel(state.fighters[1].aiLevel)}  ·  P pause  ·  M mute`
+      : '2 PLAYERS  ·  P pause  ·  M mute';
+    ctx.fillText(modeText, 60, 706);
     ctx.textAlign = 'right';
     ctx.fillText(ui.muted ? 'MUTED' : '', 1220, 706);
   }
@@ -555,38 +578,38 @@ export function createRenderer(canvas) {
     ctx.shadowColor = 'transparent';
     ctx.font = `600 24px ${FONT}`;
     ctx.fillStyle = PALETTE.text;
-    ctx.fillText('A two-player fighting game — one screen, two fighters, no mercy.', 640, 262);
+    ctx.fillText('Three fighters, one screen, no mercy.', 640, 262);
     panel(340, 310, 600, 150);
     ctx.font = `800 30px ${FONT}`;
     ctx.fillStyle = PALETTE.text;
-    ctx.fillText('1 — VS CPU', 640, 362);
+    ctx.fillText('1 — ARCADE LADDER (VS CPU)', 640, 362);
     ctx.fillText('2 — TWO PLAYERS', 640, 412);
     ctx.font = `600 17px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
-    ctx.fillText('or click / press Enter for two players', 640, 440);
+    ctx.fillText('or click / press Enter for two players · 1/2/3 picks your ladder stage', 640, 440);
     // Controls.
     panel(240, 500, 800, 150);
     ctx.font = `800 19px ${FONT}`;
     ctx.fillStyle = PALETTE.text;
     ctx.textAlign = 'left';
-    ctx.fillText('PLAYER 1 — EMBER', 280, 534);
+    ctx.fillText('PLAYER 1', 280, 534);
     ctx.textAlign = 'right';
-    ctx.fillText('PLAYER 2 — GALE', 1000, 534);
+    ctx.fillText('PLAYER 2', 1000, 534);
     ctx.font = `600 16px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
     ctx.textAlign = 'left';
     ctx.fillText('A / D move · W jump · S block', 280, 566);
-    ctx.fillText('F punch · G kick · H fireball', 280, 594);
+    ctx.fillText('F punch · G kick · H special', 280, 594);
     ctx.textAlign = 'right';
     ctx.fillText('← / → move · ↑ jump · ↓ block', 1000, 566);
-    ctx.fillText('K punch · L kick · ; fireball', 1000, 594);
+    ctx.fillText('K punch · L kick · ; special', 1000, 594);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.muted;
     ctx.font = `600 15px ${FONT}`;
     const rec = ui.record || {};
-    const recText = `CPU wins: ${rec.cpuWins || 0}   ·   Versus matches: ${rec.versusPlayed || 0}   ·   M mute`;
+    const recText = `CPU wins: ${rec.cpuWins || 0}   ·   Arcade best: stage ${rec.arcadeBest || 0}/3   ·   Versus matches: ${rec.versusPlayed || 0}   ·   M mute`;
     ctx.fillText(recText, 640, 626);
-    ctx.fillText('Best of 3 rounds · 60 seconds a round · first to 2 round wins takes the match', 640, 692);
+    ctx.fillText('Ember · Gale · Volt — each with its own special · best of 3 rounds · 60 seconds a round', 640, 692);
   }
 
   function drawSelect(state, ui, time) {
@@ -598,6 +621,11 @@ export function createRenderer(canvas) {
     ctx.font = `900 52px ${FONT}`;
     ctx.fillStyle = PALETTE.text;
     ctx.fillText('CHOOSE YOUR FIGHTER', 640, 96);
+    if (ui.mode === 'cpu') {
+      ctx.font = `600 18px ${FONT}`;
+      ctx.fillStyle = PALETTE.muted;
+      ctx.fillText(`Arcade ladder — stage ${ui.ladderStage + 1} (${LADDER_STAGES[ui.ladderStage].label}) · press 1 / 2 / 3 to start at another stage`, 640, 126);
+    }
     const picks = ui.picks;
     for (let i = 0; i < 2; i += 1) {
       const cx = i === 0 ? 320 : 960;
@@ -634,7 +662,10 @@ export function createRenderer(canvas) {
       wrapText(char.desc, cx, 508, 380, 22);
       ctx.font = `800 18px ${FONT}`;
       ctx.fillStyle = locked ? '#7ee787' : PALETTE.gold;
-      ctx.fillText(locked ? '✓ LOCKED IN' : (i === 0 ? 'P1: A/D choose · F lock' : 'P2: ←/→ choose · K lock'), cx, 552);
+      const hint = i === 1 && ui.mode === 'cpu'
+        ? (locked ? '✓ LOCKED IN' : 'CPU — awaits your pick')
+        : locked ? '✓ LOCKED IN' : (i === 0 ? 'P1: A/D choose · F lock' : 'P2: ←/→ choose · K lock');
+      ctx.fillText(hint, cx, 552);
     }
     ctx.font = `600 16px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
@@ -694,7 +725,17 @@ export function createRenderer(canvas) {
       ctx.textAlign = 'center';
       ctx.font = `600 22px ${FONT}`;
       ctx.fillStyle = PALETTE.text;
-      ctx.fillText('Enter — rematch · Esc — title', 640, 470);
+      let line = 'Enter — rematch · Esc — title';
+      if (state.mode === 'cpu') {
+        if (state.matchWinner === 0) {
+          line = ui.ladderComplete
+            ? 'LADDER CLEAR! Enter — run it again · Esc — title'
+            : 'STAGE CLEAR! Enter — next opponent · Esc — title';
+        } else {
+          line = 'Enter — try this stage again · Esc — title';
+        }
+      }
+      ctx.fillText(line, 640, 470);
     }
     if (screen === SCREEN_PAUSED) drawPaused();
   }

@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/zhanxiaofei0818-dev/two-player-fighting-game/rank.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
 [![reward](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/zhanxiaofei0818-dev/two-player-fighting-game/reward.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
 
-Ember Clash is a complete two-player fighting game that plays offline in a desktop browser. Two original fighters — Ember, the Cinder Fist, and Gale, the Storm Dancer — face off in a lantern-lit arena at dusk. Best of 3 rounds, 60 seconds a round, first to 2 round wins takes the match.
+Ember Clash is a complete two-player fighting game that plays offline in a desktop browser. Three original fighters — Ember, the Cinder Fist, Gale, the Storm Dancer, and Volt, the Storm Dynamo — face off in a lantern-lit arena at dusk. Best of 3 rounds, 60 seconds a round, first to 2 round wins takes the match. Play two players on one keyboard, or climb the Arcade Ladder against the CPU through three stages (Easy, Normal, Hard).
 
 ## Run it
 
@@ -16,18 +16,19 @@ Then open http://localhost:8080. Or serve `game/` with any static server and ope
 
 ## How to play
 
-| | Player 1 — Ember | Player 2 — Gale |
+| | Player 1 | Player 2 |
 | --- | --- | --- |
 | Move | A / D | ← / → |
 | Jump | W | ↑ |
 | Block | S | ↓ |
 | Punch (light) | F | K |
 | Kick (heavy) | G | L |
-| Special (fireball, costs 25 meter) | H | ; |
+| Special (costs 25 meter) | H | ; |
 
-- **1** — versus CPU, **2** — two players, on the title screen. Pick a fighter each on the select screen (same fighter twice gets an alternate palette).
-- Attacks have real startup, active and recovery frames, hitstun, blockstun, chip damage on block, knockback, and a combo counter. Meter builds as you land hits and take damage; at 25+ meter your special fires a projectile — two fireballs meeting in the air clash and cancel.
-- Rounds end by K.O. or by the timer (higher health wins; a draw replays the round, and after two draws it is sudden death — first hit wins). P pauses, M mutes, Q quits to the title from pause.
+- **1** — Arcade Ladder versus CPU, **2** — two players, on the title screen. Pick a fighter each on the select screen (same fighter twice gets an alternate palette). On the ladder select screen, **1 / 2 / 3** picks your starting stage (Easy / Normal / Hard).
+- **Fighters, each with its own special:** Ember's Ember Bolt is a heavy fireball; Gale's Gale Shot is a faster, lighter gust; Volt's Volt Surge throws two quick bolts at once, and Volt is the fastest on his feet. Meter builds as you land hits and take damage; at 25+ meter your special fires a projectile — two projectiles meeting in the air clash and cancel.
+- **Arcade Ladder:** beat the stage opponent to advance — stage 1 Gale (Easy), stage 2 Volt (Normal), stage 3 Ember (Hard, with a punishing CPU that blocks and counters). Your best stage is remembered between visits.
+- Attacks have real startup, active and recovery frames, hitstun, blockstun, chip damage on block, knockback, and a combo counter. Rounds end by K.O. or by the timer (higher health wins; a draw replays the round, and after two draws it is sudden death — first hit wins). P pauses, M mutes, Q quits to the title from pause.
 
 ## Files
 
